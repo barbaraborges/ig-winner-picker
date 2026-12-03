@@ -1,0 +1,23 @@
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Giveaway data: never commit entries
+data/
+*.sqlite
+*.sqlite-*
+*.db
+
+.DS_Store
+
+# Local editor/agent settings
+.claude/
+.impeccable/
+
+DESIGN.md
+PRODUCT.md

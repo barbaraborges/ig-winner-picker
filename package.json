@@ -1,0 +1,31 @@
+{
+  "name": "ig-winner-picker",
+  "version": "0.1.0",
+  "description": "Draw a fair Instagram giveaway winner from a post's comments, check they signed up on your site, and reveal them with a full-screen animation.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/barbaraborges/ig-winner-picker.git"
+  },
+  "homepage": "https://github.com/barbaraborges/ig-winner-picker",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prestart": "node scripts/check-node.mjs",
+    "start": "node src/main.ts",
+    "predev": "node scripts/check-node.mjs",
+    "dev": "node --watch --env-file-if-exists=.env src/main.ts",
+    "pretest": "node scripts/check-node.mjs",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "presecrets": "node scripts/check-node.mjs",
+    "secrets": "node scripts/generate-secrets.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}
