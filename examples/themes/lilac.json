@@ -1,0 +1,24 @@
+{
+  "colors": {
+    "background": "#f2eefa",
+    "surface": "#e2daf3",
+    "text": "#2d2340",
+    "mutedText": "#5e5373",
+    "accent": "#ff8ab3",
+    "accentText": "#2d2340",
+    "tickets": [
+      "#ffe0ea",
+      "#d5f2e4",
+      "#fff0bd",
+      "#e2dcff",
+      "#d5ebfb"
+    ],
+    "confetti": [
+      "#ff8ab3",
+      "#7fd9b0",
+      "#ffd45c",
+      "#a996ff",
+      "#7cc4f0"
+    ]
+  }
+}
