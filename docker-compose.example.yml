@@ -1,0 +1,24 @@
+# Copy to docker-compose.yml, fill in .env (see .env.example), then:
+#   docker compose up -d
+services:
+  giveaway:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # A web server like nginx or Caddy sits in front and handles HTTPS (see docs/deploy.md).
+      TRUST_PROXY: "true"
+    ports:
+      # Only reachable from this machine: nginx or Caddy in front makes it public over HTTPS.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - giveaway-data:/data
+      # Optional: your logo and font files, referenced as /brand/<file> in the theme.
+      - ./brand:/brand:ro
+      # Optional: a shared theme file (fonts, logo, stage text, your own colours).
+      # Each campaign picks its colours in the admin, so most setups don't need one.
+      # To use it: create ./theme.json, uncomment this line and set THEME_FILE=/app/theme.json in .env.
+      # - ./theme.json:/app/theme.json:ro
+
+volumes:
+  giveaway-data:
