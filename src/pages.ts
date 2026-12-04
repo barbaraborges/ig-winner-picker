@@ -1,5 +1,5 @@
 import type { Campaign, CampaignErrors, CampaignField, CampaignFormValues } from './campaigns.ts';
-import { isTimezone, themeFor, timezoneOptions } from './campaigns.ts';
+import { isTimezone, themeFor, timezoneLabel, timezoneOptions, type TimezoneOption } from './campaigns.ts';
 import type { Config, Theme } from './config.ts';
 import type { EntryWindow, TokenStatus } from './giveaway.ts';
 import { html, jsonForScript, SafeHtml } from './html.ts';
@@ -221,10 +221,10 @@ const FIELD_ORDER: CampaignField[] = [
 /** The element a field's label and error point to. For the colours, the first option. */
 const fieldId = (field: CampaignField) => (field === 'look' ? 'look-lilac' : `field-${field}`);
 
-/** The form's timezones, plus the current value if it's an older name the list leaves out (e.g. Europe/Kiev). */
-function timezoneChoices(current: string): string[] {
+/** The form's timezones, plus the current value if the list leaves it out (e.g. Europe/Lisbon, which keeps London's clock). */
+function timezoneChoices(current: string): TimezoneOption[] {
   const all = timezoneOptions();
-  return current && !all.includes(current) && isTimezone(current) ? [current, ...all] : all;
+  return current && !all.some((o) => o.id === current) && isTimezone(current) ? [{ id: current, label: timezoneLabel(current) }, ...all] : all;
 }
 
 export function campaignFormPage(s: CampaignFormState): string {
@@ -304,7 +304,7 @@ export function campaignFormPage(s: CampaignFormState): string {
     body: html`<div class="field">
       <label for="${fieldId('timezone')}">Timezone</label>
       <select ${attrs('timezone', true)} required>
-      ${timezoneChoices(v.timezone).map((tz) => html`<option value="${tz}"${tz === v.timezone ? ' selected' : ''}>${tz.replaceAll('_', ' ')}</option>`)}
+      ${timezoneChoices(v.timezone).map((tz) => html`<option value="${tz.id}"${tz.id === v.timezone ? ' selected' : ''}>${tz.label}</option>`)}
       </select>
       ${hintHtml('timezone', 'The dates below are in this timezone, and this campaign’s pages show them in it.')}
       ${errorHtml('timezone')}

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { fromLocalInput, isTimezone, serverTimezone, slugify, timezoneOptions, toLocalInput, uniqueCampaignId } from '../src/campaigns.ts';
+import { fromLocalInput, isTimezone, serverTimezone, slugify, timezoneLabel, timezoneOptions, toLocalInput, uniqueCampaignId } from '../src/campaigns.ts';
 import { isDark } from '../src/pages.ts';
 import { PRESETS } from '../src/presets.ts';
 import { Store } from '../src/store.ts';
@@ -439,7 +439,7 @@ describe('dates in the campaign’s timezone', () => {
       app.store.saveCampaign(testCampaign({ id: 'old', timezone: 'Asia/Kolkata', createdAt: new Date('2026-01-01T00:00:00Z') }));
       app.store.saveCampaign(testCampaign({ id: 'new-one', timezone: 'America/Sao_Paulo', createdAt: new Date('2026-06-01T00:00:00Z') }));
       const next = await (await fetch(`${app.base}/admin/campaigns/new`, { headers: { cookie } })).text();
-      assert.match(next, /<option value="America\/Sao_Paulo" selected>America\/Sao Paulo<\/option>/);
+      assert.match(next, /<option value="America\/Sao_Paulo" selected>\(UTC−03:00\) São Paulo<\/option>/);
     } finally {
       await app.close();
     }
@@ -467,8 +467,35 @@ describe('dates in the campaign’s timezone', () => {
     assert.ok(!isTimezone('Mars/Olympus'));
     assert.ok(!isTimezone(''));
     assert.ok(!isTimezone('../etc'));
-    assert.equal(timezoneOptions()[0], 'UTC');
-    assert.ok(timezoneOptions().includes('Europe/Berlin'));
+  });
+
+  it('offers one place for each clock, west to east, with UTC first', () => {
+    const options = timezoneOptions();
+    assert.deepEqual(options[0], { id: 'UTC', label: 'UTC' });
+    assert.ok(options.length < 80, `${options.length} timezones`);
+    const ids = options.map((o) => o.id);
+    // Paris stands for Berlin, Madrid and Rome; London for Lisbon and Dublin.
+    assert.ok(ids.includes('Europe/Paris') && !ids.includes('Europe/Berlin') && !ids.includes('Europe/Madrid'));
+    assert.ok(ids.includes('Europe/London') && !ids.includes('Europe/Lisbon'));
+    // Same offsets, but clocks change on other days: kept apart.
+    assert.ok(ids.includes('Europe/Athens') && ids.includes('Asia/Jerusalem') && ids.includes('Africa/Cairo'));
+    const label = (id: string) => options.find((o) => o.id === id)?.label;
+    assert.equal(label('Asia/Kolkata'), '(UTC+05:30) Kolkata');
+    assert.equal(label('America/Sao_Paulo'), '(UTC−03:00) São Paulo');
+    assert.equal(label('Africa/Casablanca'), '(UTC+01:00) Casablanca');
+    assert.equal(timezoneLabel('Europe/Lisbon'), '(UTC+00:00) Lisbon');
+  });
+
+  it('keeps a timezone the list leaves out selected in the form', async () => {
+    const app = await startApp({ campaign: { timezone: 'Europe/Lisbon' } });
+    try {
+      const cookie = await signIn(app.base);
+      const form = await (await fetch(`${app.base}/admin/campaigns/new`, { headers: { cookie } })).text();
+      assert.match(form, /<option value="Europe\/Lisbon" selected>\(UTC\+00:00\) Lisbon<\/option>/);
+      assert.match(form, /<option value="Europe\/London">\(UTC\+00:00\) London<\/option>/);
+    } finally {
+      await app.close();
+    }
   });
 
   it('refuses things that aren’t a date and time', () => {

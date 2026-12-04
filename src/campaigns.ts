@@ -228,10 +228,95 @@ export function serverTimezone(): string {
   return tz && isTimezone(tz) ? tz : 'UTC';
 }
 
-let timezoneList: string[] | undefined;
-/** Every timezone the form offers, sorted, with UTC first. */
-export function timezoneOptions(): string[] {
-  timezoneList ??= ['UTC', ...Intl.supportedValuesOf('timeZone').filter((tz) => tz !== 'UTC').sort()];
+export interface TimezoneOption {
+  /** The timezone name stored with the campaign, like Europe/Paris. */
+  id: string;
+  /** What the form shows, like "(UTC+01:00) Paris". */
+  label: string;
+}
+
+/**
+ * The place that stands for each timezone in the form, most familiar first.
+ * Places whose clocks always agree share one entry (Paris covers Berlin, Madrid
+ * and Rome), so only the first place of each such group is used.
+ */
+const PLACES: [id: string, name?: string][] = [
+  ['UTC'],
+  ['Europe/London'], ['Europe/Paris'], ['Europe/Athens'], ['Europe/Istanbul'], ['Africa/Lagos'],
+  ['Africa/Johannesburg'], ['Africa/Cairo'], ['Africa/Casablanca'], ['Asia/Jerusalem'], ['Asia/Beirut'],
+  ['Asia/Tehran'], ['Asia/Dubai'], ['Asia/Kabul'], ['Asia/Karachi'], ['Asia/Kolkata'], ['Asia/Kathmandu'],
+  ['Asia/Dhaka'], ['Asia/Yangon'], ['Asia/Bangkok'], ['Asia/Singapore'], ['Asia/Tokyo'],
+  ['Australia/Perth'], ['Australia/Darwin'], ['Australia/Adelaide'], ['Australia/Brisbane'], ['Australia/Sydney'],
+  ['Pacific/Noumea'], ['Pacific/Fiji'], ['Pacific/Auckland'], ['Pacific/Tongatapu', 'Nukuʻalofa'],
+  ['Atlantic/Azores'], ['Atlantic/Cape_Verde'], ['America/Noronha', 'Fernando de Noronha'], ['America/Nuuk'],
+  ['America/Sao_Paulo', 'São Paulo'], ['America/Santiago'], ['America/St_Johns', 'St. John’s'],
+  ['America/Halifax'], ['America/Caracas'], ['America/New_York'], ['America/Bogota'], ['America/Chicago'],
+  ['America/Mexico_City'], ['America/Denver'], ['America/Phoenix'], ['America/Los_Angeles'],
+  ['America/Anchorage'], ['Pacific/Honolulu'], ['Pacific/Pago_Pago'],
+];
+
+/** The UTC offsets a timezone uses over the coming year, and the days they change. */
+function clockOf(timezone: string, from: Date): { key: string; standard: number } {
+  const format = new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: 'longOffset' });
+  let key = '';
+  let last = '';
+  const steps = new Map<number, number>();
+  // Twice a day for a year: enough to tell apart places that change clocks on different days.
+  for (let step = 0; step < 730; step++) {
+    const name = format.formatToParts(new Date(from.getTime() + step * 43_200_000)).find((p) => p.type === 'timeZoneName')?.value ?? '';
+    const m = /([+-])(\d{2}):(\d{2})/.exec(name);
+    const offset = m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+    steps.set(offset, (steps.get(offset) ?? 0) + 1);
+    if (name === last) continue;
+    last = name;
+    key += `${step}${name};`;
+  }
+  // Standard time is the earlier clock, unless it only lasts a few weeks (Morocco during Ramadan).
+  const lasting = [...steps].filter(([, count]) => count >= 180).map(([offset]) => offset);
+  return { key, standard: Math.min(...(lasting.length ? lasting : steps.keys())) };
+}
+
+function utcLabel(minutes: number): string {
+  const abs = Math.abs(minutes);
+  return `UTC${minutes < 0 ? '−' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+}
+
+/** "Europe/Paris" → "Paris", "America/Argentina/Buenos_Aires" → "Buenos Aires". */
+const placeName = (timezone: string) => timezone.split('/').pop()!.replaceAll('_', ' ');
+
+/** A timezone as the form shows it, like "(UTC+01:00) Paris". Its standard offset, without summer time. */
+export function timezoneLabel(timezone: string, name = placeName(timezone), now = new Date()): string {
+  return timezone === 'UTC' ? 'UTC' : `(${utcLabel(clockOf(timezone, now).standard)}) ${name}`;
+}
+
+let timezoneList: TimezoneOption[] | undefined;
+/**
+ * The timezones the form offers: one place for each distinct clock, west to
+ * east, with UTC first. Any valid timezone name is still accepted, so campaigns
+ * saved with another place keep it.
+ */
+export function timezoneOptions(): TimezoneOption[] {
+  if (timezoneList) return timezoneList;
+  const now = new Date();
+  const groups = new Map<string, { standard: number; zones: string[] }>();
+  for (const zone of Intl.supportedValuesOf('timeZone')) {
+    const { key, standard } = clockOf(zone, now);
+    const group = groups.get(key) ?? groups.set(key, { standard, zones: [] }).get(key)!;
+    group.zones.push(zone);
+  }
+  const picked = new Map<string, TimezoneOption & { standard: number }>();
+  for (const [id, name] of PLACES) {
+    const { key, standard } = clockOf(id, now);
+    if (!picked.has(key)) picked.set(key, { id, label: id === 'UTC' ? 'UTC' : `(${utcLabel(standard)}) ${name ?? placeName(id)}`, standard });
+  }
+  // Clocks the list above doesn't cover, except research stations in Antarctica.
+  for (const [key, { standard, zones }] of groups) {
+    const id = zones.filter((z) => !/^(Antarctica|Arctic)\//.test(z)).sort()[0];
+    if (id && !picked.has(key)) picked.set(key, { id, label: `(${utcLabel(standard)}) ${placeName(id)}`, standard });
+  }
+  const utc = [...picked.values()].find((o) => o.id === 'UTC')!;
+  timezoneList = [utc, ...[...picked.values()].filter((o) => o !== utc).sort((a, b) => a.standard - b.standard || a.label.localeCompare(b.label))]
+    .map(({ id, label }) => ({ id, label }));
   return timezoneList;
 }
 
