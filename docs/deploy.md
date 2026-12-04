@@ -309,7 +309,7 @@ server {
 
 Open `https://giveaway.example.com/admin`. You should see the sign-in page, with a padlock in the address bar.
 
-**Then set up your first giveaway.** The first time you sign in, the admin opens the campaign form. Check the **Timezone**: servers usually run on UTC (London winter time), so the first campaign starts there. Later campaigns start in the timezone of the one you created last.
+**Then set up your first giveaway.** The first time you sign in, the admin opens the campaign form. Pick the **Timezone**: the place whose clock your giveaway follows, like London for Portugal or the UK. It includes summer time, so plain UTC isn't offered. Later campaigns start with the place you picked last.
 
 > **Why `TRUST_PROXY=true`?** The Docker setup sets it for you. Behind a reverse proxy, every visitor seems to come from the proxy itself. This setting makes the tool see each visitor's real address, which it needs to limit wrong passwords and entry floods. Don't set it if visitors can reach the tool without going through the proxy.
 

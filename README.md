@@ -108,7 +108,7 @@ Each giveaway is a campaign. Create one with **New campaign** on `/admin`, and c
 
 - **Name and colours:** the name is shown on the stage. Pick one of five pastel colour sets or the dark Dracula set, or your own (see [Theme](#-theme)).
 - **Dates:**
-  - The campaign's **timezone**. Dates are typed and shown in it, so campaigns for different countries can run side by side. A new campaign starts in the timezone of the one you created last.
+  - The campaign's **timezone**: a place, like London or São Paulo, so dates follow its clock, summer time included. Dates are typed and shown in it, so campaigns for different countries can run side by side. A new campaign starts with the place you picked last.
   - When entries **open** and **close**.
   - When the campaign and all its data are **deleted** automatically. Pick the date your privacy notice promises.
 - **Rules:**
