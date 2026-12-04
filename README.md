@@ -86,7 +86,7 @@ You'll type commands in a **terminal**: the Terminal app on a Mac, PowerShell on
 
    Open <http://localhost:8080/admin> in your browser and sign in with your `ADMIN_PASSWORD`. If something in `.env` is wrong, the tool doesn't start and lists every problem in the terminal. To stop the tool, press Ctrl+C in the terminal. Whenever you change `.env`, stop it and run `npm run dev` again.
 
-6. **Set up your first giveaway.** The first time you sign in, the admin asks for its name, colours, timezone, dates and rules. For testing, leave **Entries open** at the time it suggests (the next full hour), or set it a little in the past, so the tool accepts entries right away.
+6. **Set up your first giveaway.** The first time you sign in, the admin asks for its name, colours, timezone, dates and rules. For testing, leave **Entries open at** as it suggests (the next full hour), or set it a little in the past, so the tool accepts entries right away.
 
 7. **Send a test entry.** This pretends to be your website sending one entry. The campaign's page shows its entry address, for example `/api/campaigns/spring-giveaway/entries`; `spring-giveaway` is the **campaign id**. Open a second terminal in the same folder and run this, replacing `<ENTRY_SECRET>` with the value from your `.env`, and `spring-giveaway` with your campaign id:
 

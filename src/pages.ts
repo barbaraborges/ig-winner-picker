@@ -311,12 +311,12 @@ export function campaignFormPage(s: CampaignFormState): string {
     </div>
     <div class="field-row">
       <div class="field">
-        <label for="${fieldId('entriesOpenAt')}">Entries open</label>
+        <label for="${fieldId('entriesOpenAt')}">Entries open at</label>
         <input ${attrs('entriesOpenAt', false)} type="datetime-local" required value="${v.entriesOpenAt}">
         ${errorHtml('entriesOpenAt')}
       </div>
       <div class="field">
-        <label for="${fieldId('entriesCloseAt')}">Entries close</label>
+        <label for="${fieldId('entriesCloseAt')}">Entries close at</label>
         <input ${attrs('entriesCloseAt', false)} type="datetime-local" required value="${v.entriesCloseAt}">
         ${errorHtml('entriesCloseAt')}
       </div>
