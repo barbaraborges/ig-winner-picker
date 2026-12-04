@@ -93,6 +93,21 @@ describe('admin', () => {
     }
   });
 
+  it('asks search engines not to list any page or file', async () => {
+    const app = await startApp();
+    try {
+      for (const path of ['/admin/login', '/assets/admin.css', '/no-such-page']) {
+        const res = await fetch(`${app.base}${path}`);
+        await res.arrayBuffer();
+        assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', path);
+      }
+      const login = await (await fetch(`${app.base}/admin/login`)).text();
+      assert.match(login, /<meta name="robots" content="noindex, nofollow">/);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('checks a post, draws a registered winner and shows the stage', async () => {
     const ig = fakeInstagram({ comments });
     let now = DURING;

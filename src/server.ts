@@ -56,6 +56,10 @@ const SECURITY_HEADERS: Record<string, string> = {
   'referrer-policy': 'same-origin',
   'cross-origin-opener-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  // Keeps every response out of search results, not only the HTML pages
+  // (which also carry a robots meta tag). No robots.txt on purpose: a crawler
+  // that's told not to visit never sees this header.
+  'x-robots-tag': 'noindex, nofollow',
 };
 
 export interface AppOptions {
