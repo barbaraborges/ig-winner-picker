@@ -21,6 +21,7 @@ export function testEnv(overrides: Record<string, string | undefined> = {}): Rec
     ENTRY_SECRET: SECRET,
     ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     ADMIN_PASSWORD,
+    INSTAGRAM_LOGIN: 'instagram',
     INSTAGRAM_ACCESS_TOKEN: 'IGtoken-secret-value',
     DATA_DIR: '/tmp/unused',
     ...overrides,
@@ -31,9 +32,18 @@ export function testConfig(overrides: Record<string, string | undefined> = {}): 
   return loadConfig(testEnv(overrides));
 }
 
-/** A fake graph.instagram.com: one account, a list of posts, comments split into pages. */
+/** The account the fake Instagram API answers for. */
+export const ACCOUNT = { id: '17841', username: 'organiser' };
+
+/**
+ * A fake Instagram API: one account, a list of posts, comments split into pages.
+ * Answers both setups: Instagram login (`/me` is the account) and unified login
+ * (`/me/assigned_instagram_accounts` lists it, posts live under its id).
+ */
 export function fakeInstagram(opts: {
   username?: string;
+  /** Extra accounts shared with a unified login token. */
+  otherAccounts?: { id: string; username: string }[];
   posts?: { id: string; shortcode: string }[];
   comments?: Record<string, { username: string; text: string; replies?: { username: string; text: string }[] }[]>;
   pageSize?: number;
@@ -57,8 +67,11 @@ export function fakeInstagram(opts: {
       return { data: slice, ...((page + 1) * pageSize < items.length ? { paging: { next: next.toString() } } : {}) };
     };
 
-    if (url.pathname === '/me') return json({ user_id: '17841', username });
-    if (url.pathname === '/me/media') {
+    if (url.pathname === '/me') return json({ user_id: ACCOUNT.id, username });
+    if (url.pathname === '/me/assigned_instagram_accounts') {
+      return json({ data: [{ id: ACCOUNT.id, username }, ...(opts.otherAccounts ?? [])] });
+    }
+    if (url.pathname === '/me/media' || url.pathname === `/${ACCOUNT.id}/media`) {
       return json(
         paged(posts.map((p) => ({ id: p.id, shortcode: p.shortcode, permalink: `https://www.instagram.com/p/${p.shortcode}/` }))),
       );

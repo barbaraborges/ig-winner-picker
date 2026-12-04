@@ -1,5 +1,5 @@
 import { serverTimezone, uniqueCampaignId, type Campaign, type CampaignSettings } from './campaigns.ts';
-import type { Config } from './config.ts';
+import type { Config, InstagramLogin } from './config.ts';
 import { decrypt, encrypt, randomToken } from './crypto.ts';
 import { drawWinner, qualifyCommenters } from './draw.ts';
 import { InstagramClient } from './instagram.ts';
@@ -7,6 +7,12 @@ import type { DrawRecord, Store } from './store.ts';
 
 const TOKEN_KEY = 'instagram_token';
 const TOKEN_EXPIRES_KEY = 'instagram_token_expires_at';
+
+export interface TokenStatus {
+  login: InstagramLogin;
+  source: 'refreshed' | 'environment' | 'missing';
+  expiresAt: Date | null;
+}
 
 export type EntryWindow = 'upcoming' | 'open' | 'closed';
 
@@ -26,6 +32,7 @@ export class Giveaway {
     this.config = config;
     this.store = store;
     this.instagram = new InstagramClient({
+      login: config.instagram.login,
       getToken: () => this.accessToken(),
       userId: config.instagram.userId,
       apiVersion: config.instagram.apiVersion,
@@ -68,12 +75,13 @@ export class Giveaway {
     return this.config.instagram.accessToken;
   }
 
-  tokenStatus(): { source: 'refreshed' | 'environment' | 'missing'; expiresAt: Date | null } {
+  tokenStatus(): TokenStatus {
+    const login = this.config.instagram.login;
     const expires = this.store.getSetting(TOKEN_EXPIRES_KEY);
     if (this.store.getSetting(TOKEN_KEY) && this.accessToken() !== this.config.instagram.accessToken) {
-      return { source: 'refreshed', expiresAt: expires ? new Date(expires) : null };
+      return { login, source: 'refreshed', expiresAt: expires ? new Date(expires) : null };
     }
-    return { source: this.config.instagram.accessToken ? 'environment' : 'missing', expiresAt: null };
+    return { login, source: this.config.instagram.accessToken ? 'environment' : 'missing', expiresAt: null };
   }
 
   async refreshToken(): Promise<Date> {
@@ -86,7 +94,7 @@ export class Giveaway {
   /** Fetches the post's comments and applies the campaign's rules, without drawing. For checking before the live. */
   async checkPost(campaign: Campaign, postUrl: string) {
     const account = await this.instagram.getAccount();
-    const media = await this.instagram.findMediaByUrl(postUrl);
+    const media = await this.instagram.findMediaByUrl(postUrl, account);
     const comments = await this.instagram.listComments(media.id, campaign.includeReplies);
     const qualified = qualifyCommenters(comments, rules(campaign, account.username));
     const registered = this.store.registeredHandles(campaign.id);
@@ -101,7 +109,7 @@ export class Giveaway {
   /** Draws from the post's comments and records the result. Draws before entries close are practice runs. */
   async draw(campaign: Campaign, postUrl: string, now: Date): Promise<DrawRecord> {
     const account = await this.instagram.getAccount();
-    const media = await this.instagram.findMediaByUrl(postUrl);
+    const media = await this.instagram.findMediaByUrl(postUrl, account);
     const comments = await this.instagram.listComments(media.id, campaign.includeReplies);
     const qualified = qualifyCommenters(comments, rules(campaign, account.username));
     const practice = entryWindow(campaign, now) !== 'closed';

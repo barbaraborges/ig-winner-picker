@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isTimezone } from './campaigns.ts';
+import type { InstagramLogin } from './instagram.ts';
 
 export interface FontFace {
   family: string;
@@ -49,6 +50,8 @@ export interface Config {
   /** The old TIMEZONE setting, if still set and valid: given once to campaigns made before timezones moved to the form. */
   legacyTimezone: string | undefined;
   instagram: {
+    /** Which "API setup" the Meta app uses: unified login (apps made since late 2026) or Instagram login. */
+    login: InstagramLogin;
     accessToken: string | undefined;
     userId: string;
     apiVersion: string;
@@ -60,6 +63,8 @@ export interface Config {
   /** Settings that are set but no longer read, to mention at startup. */
   warnings: string[];
 }
+
+export type { InstagramLogin };
 
 export class ConfigError extends Error {
   readonly problems: string[];
@@ -174,6 +179,11 @@ export function loadConfig(env: Env = process.env): Config {
     problems.push('INSTAGRAM_API_VERSION must look like v23.0, or be left empty');
   }
 
+  const login = (env.INSTAGRAM_LOGIN?.trim().toLowerCase() || 'unified') as InstagramLogin;
+  if (login !== 'unified' && login !== 'instagram') {
+    problems.push('INSTAGRAM_LOGIN must be unified or instagram');
+  }
+
   const oldTimezone = env.TIMEZONE?.trim();
   const legacyTimezone = oldTimezone && isTimezone(oldTimezone) ? oldTimezone : undefined;
 
@@ -199,6 +209,7 @@ export function loadConfig(env: Env = process.env): Config {
     trustProxy: bool('TRUST_PROXY', false),
     legacyTimezone,
     instagram: {
+      login,
       accessToken: env.INSTAGRAM_ACCESS_TOKEN?.trim() || undefined,
       userId: env.INSTAGRAM_USER_ID?.trim() || 'me',
       apiVersion,

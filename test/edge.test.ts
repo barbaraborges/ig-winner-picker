@@ -16,7 +16,7 @@ import { extractMentions, maskHandle } from '../src/handles.ts';
 import { jsonForScript } from '../src/html.ts';
 import { InstagramClient, type IgComment } from '../src/instagram.ts';
 import { RateLimiter } from '../src/rate-limit.ts';
-import { AFTER, DELETE, DURING, fakeInstagram, signIn, startApp, testCampaign, testEnv } from './helpers.ts';
+import { ACCOUNT, AFTER, DELETE, DURING, fakeInstagram, signIn, startApp, testCampaign, testEnv } from './helpers.ts';
 
 const POST_URL = 'https://www.instagram.com/p/ABC123/';
 const keepOrder = (max: number) => max - 1; // Fisher–Yates leaves the order as it is
@@ -217,7 +217,7 @@ describe('Instagram misbehaving', () => {
       calls++;
       return new Response(JSON.stringify({ data: [{ id: `m${calls}`, shortcode: `OTHER${calls}` }], paging: { next: String(input) } }));
     };
-    await assert.rejects(client(many).findMediaByUrl(POST_URL), /No post with that URL/);
+    await assert.rejects(client(many).findMediaByUrl(POST_URL, ACCOUNT), /No post with that URL/);
     assert.equal(calls, 40);
   });
 

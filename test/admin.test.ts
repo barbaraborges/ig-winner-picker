@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { encrypt } from '../src/crypto.ts';
 import { InstagramClient } from '../src/instagram.ts';
-import { ADMIN_PASSWORD, AFTER, DELETE, DURING, fakeInstagram, startApp, testCampaign } from './helpers.ts';
+import { ACCOUNT, ADMIN_PASSWORD, AFTER, DELETE, DURING, fakeInstagram, startApp, testCampaign } from './helpers.ts';
 
 const POST_URL = 'https://www.instagram.com/p/ABC123/';
 
@@ -210,7 +210,7 @@ describe('InstagramClient', () => {
       },
     });
     const client = new InstagramClient({ getToken: () => 'tok', userId: 'me', apiVersion: '', fetch: ig.fetch });
-    const media = await client.findMediaByUrl(POST_URL);
+    const media = await client.findMediaByUrl(POST_URL, ACCOUNT);
     assert.equal(media.id, 'm1');
     const withoutReplies = await client.listComments('m1', false);
     assert.deepEqual(withoutReplies.map((c) => c.username), ['anna', 'bob', 'carl']);
@@ -226,6 +226,6 @@ describe('InstagramClient', () => {
       assert.doesNotMatch(err.message, /SECRET-TOKEN/);
       return true;
     });
-    await assert.rejects(client.findMediaByUrl('https://www.instagram.com/p/NOPE/'), /No post with that URL/);
+    await assert.rejects(client.findMediaByUrl('https://www.instagram.com/p/NOPE/', ACCOUNT), /No post with that URL/);
   });
 });

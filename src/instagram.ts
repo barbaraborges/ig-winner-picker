@@ -1,6 +1,13 @@
 /**
- * Reads comments through the official Instagram API with Instagram Login
- * (graph.instagram.com), for posts on your own business or creator account.
+ * Reads comments on posts of your own business or creator account, through
+ * the official Instagram API. Two setups, matching Meta's App Dashboard:
+ *
+ * - Unified login (Meta apps created since late 2026): graph.facebook.com,
+ *   with a business integration system user token. `/me` is the system user,
+ *   so the account comes from /me/assigned_instagram_accounts.
+ *   https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login
+ * - Instagram login (older apps): graph.instagram.com, where `/me` is the
+ *   Instagram account and the token lasts 60 days, refreshable.
  *
  * Docs:
  * - Comments on a post: https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-media/comments
@@ -41,7 +48,10 @@ export class InstagramError extends Error {
 
 type Fetch = typeof globalThis.fetch;
 
+export type InstagramLogin = 'unified' | 'instagram';
+
 export interface InstagramClientOptions {
+  login?: InstagramLogin;
   getToken: () => string | undefined;
   userId: string;
   apiVersion: string;
@@ -56,14 +66,25 @@ export class InstagramClient {
   private readonly opts: Required<Omit<InstagramClientOptions, 'apiVersion'>> & { apiVersion: string };
 
   constructor(opts: InstagramClientOptions) {
-    this.opts = { fetch: globalThis.fetch, baseUrl: 'https://graph.instagram.com', ...opts };
+    const login = opts.login ?? 'instagram';
+    this.opts = {
+      fetch: globalThis.fetch,
+      baseUrl: login === 'unified' ? 'https://graph.facebook.com' : 'https://graph.instagram.com',
+      ...opts,
+      login,
+    };
   }
 
   get configured(): boolean {
     return Boolean(this.opts.getToken());
   }
 
+  get login(): InstagramLogin {
+    return this.opts.login;
+  }
+
   async getAccount(): Promise<IgAccount> {
+    if (this.opts.login === 'unified') return this.getAssignedAccount();
     const data = await this.get(this.url('me', { fields: 'user_id,username' }));
     const id = String(data.user_id ?? data.id ?? '');
     const username = String(data.username ?? '').toLowerCase();
@@ -71,12 +92,38 @@ export class InstagramClient {
     return { id, username };
   }
 
+  /**
+   * Unified login: the token belongs to a system user, which lists the Instagram
+   * accounts shared with it. INSTAGRAM_USER_ID picks one when there are several.
+   */
+  private async getAssignedAccount(): Promise<IgAccount> {
+    const data = await this.get(this.url('me/assigned_instagram_accounts', { fields: 'id,username', limit: '100' }));
+    const accounts = asArray(data.data)
+      .map((a) => ({ id: String(a.id ?? ''), username: String(a.username ?? '').toLowerCase() }))
+      .filter((a) => a.id && a.username);
+    const wanted = this.opts.userId && this.opts.userId !== 'me' ? this.opts.userId : undefined;
+    if (wanted) {
+      const account = accounts.find((a) => a.id === wanted || a.username === wanted.replace(/^@/, '').toLowerCase());
+      if (!account) throw new InstagramError(`The token has no access to the Instagram account set in INSTAGRAM_USER_ID (${wanted}).`);
+      return account;
+    }
+    if (accounts.length === 1) return accounts[0] as IgAccount;
+    if (accounts.length === 0) {
+      throw new InstagramError('The token has no Instagram account. In Meta\'s dashboard, add your Instagram account to the unified login configuration and generate a new token.');
+    }
+    throw new InstagramError(
+      `The token has access to several Instagram accounts (${accounts.map((a) => `@${a.username}`).join(', ')}). Set INSTAGRAM_USER_ID to the one to use.`,
+    );
+  }
+
   /** Finds one of your posts from its URL. The API has no lookup by URL, so this pages through your posts. */
-  async findMediaByUrl(postUrl: string): Promise<IgMedia> {
+  async findMediaByUrl(postUrl: string, account: IgAccount): Promise<IgMedia> {
     const shortcode = parseShortcode(postUrl);
     if (!shortcode) throw new InstagramError('That does not look like an Instagram post URL (…/p/<code>/ or …/reel/<code>/).');
 
-    let next: string | undefined = this.url(`${this.opts.userId}/media`, {
+    // With Instagram login, `me` is the account itself; with unified login it's the system user.
+    const owner = this.opts.login === 'unified' ? account.id : this.opts.userId;
+    let next: string | undefined = this.url(`${owner}/media`, {
       fields: 'id,permalink,shortcode,comments_count',
       limit: '50',
     });
@@ -132,6 +179,9 @@ export class InstagramClient {
 
   /** Swaps a long-lived token for a fresh one (another 60 days). The token must be at least 24 hours old. */
   async refreshToken(): Promise<{ accessToken: string; expiresAt: Date }> {
+    if (this.opts.login === 'unified') {
+      throw new InstagramError('Unified login tokens can\'t be refreshed here. If yours expires, generate a new one in Meta\'s dashboard.');
+    }
     const data = await this.get(
       `${this.opts.baseUrl}/refresh_access_token?` +
         new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: this.token() }).toString(),
