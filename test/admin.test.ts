@@ -229,3 +229,55 @@ describe('InstagramClient', () => {
     await assert.rejects(client.findMediaByUrl('https://www.instagram.com/p/NOPE/', ACCOUNT), /No post with that URL/);
   });
 });
+
+describe('unified login', () => {
+  const unified = (fetchImpl: typeof fetch, userId = 'me') =>
+    new InstagramClient({ login: 'unified', getToken: () => 'EAAtok', userId, apiVersion: 'v27.0', fetch: fetchImpl });
+
+  it('finds the account shared with the token and reads its posts on graph.facebook.com', async () => {
+    const hosts: string[] = [];
+    const ig = fakeInstagram({ comments: { m1: [{ username: 'Anna', text: '@x @y' }] } });
+    const watched: typeof fetch = (input, init) => {
+      hosts.push(new URL(String(input)).host);
+      return ig.fetch(input, init);
+    };
+    const client = unified(watched);
+    const account = await client.getAccount();
+    assert.deepEqual(account, ACCOUNT);
+    const media = await client.findMediaByUrl(POST_URL, account);
+    assert.equal(media.id, 'm1');
+    const comments = await client.listComments('m1', false);
+    assert.deepEqual(comments.map((c) => c.username), ['anna']);
+    assert.deepEqual(ig.calls, ['/me/assigned_instagram_accounts', `/${ACCOUNT.id}/media`, '/m1/comments']);
+    assert.deepEqual([...new Set(hosts)], ['graph.facebook.com']);
+  });
+
+  it('asks which account to use when the token reaches several', async () => {
+    const ig = fakeInstagram({ otherAccounts: [{ id: '999', username: 'Second_Shop' }] });
+    await assert.rejects(unified(ig.fetch).getAccount(), /several Instagram accounts \(@organiser, @second_shop\)\. Set INSTAGRAM_USER_ID/);
+    assert.deepEqual(await unified(ig.fetch, '999').getAccount(), { id: '999', username: 'second_shop' });
+    assert.deepEqual(await unified(ig.fetch, '@Organiser').getAccount(), ACCOUNT);
+    await assert.rejects(unified(ig.fetch, '123').getAccount(), /no access to the Instagram account set in INSTAGRAM_USER_ID \(123\)/);
+  });
+
+  it('explains a token with no Instagram account', async () => {
+    const none: typeof fetch = async () => new Response(JSON.stringify({ data: [] }));
+    await assert.rejects(unified(none).getAccount(), /The token has no Instagram account/);
+  });
+
+  it('draws through unified login, and offers no token refresh', async () => {
+    const ig = fakeInstagram({ comments: { m1: [{ username: 'anna', text: '@x @y' }] } });
+    const app = await startApp({ env: { INSTAGRAM_LOGIN: 'unified', INSTAGRAM_ACCESS_TOKEN: 'EAAtok' }, fetch: ig.fetch });
+    try {
+      const check = await app.giveaway.checkPost(app.campaign, POST_URL);
+      assert.equal(check.stats.qualifying, 1);
+      await assert.rejects(app.giveaway.refreshToken(), /can't be refreshed here/);
+      const cookie = await signIn(app.base);
+      const page = await (await fetch(`${app.base}/admin`, { headers: { cookie } })).text();
+      assert.match(page, /unified login/);
+      assert.doesNotMatch(page, /Refresh token/);
+    } finally {
+      await app.close();
+    }
+  });
+});

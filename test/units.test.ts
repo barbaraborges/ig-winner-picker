@@ -63,6 +63,11 @@ describe('config', () => {
     assert.equal(config.legacyTimezone, undefined);
   });
 
+  it('uses unified login unless told otherwise, as new Meta apps only offer that', () => {
+    assert.equal(loadConfig(testEnv({ INSTAGRAM_LOGIN: undefined })).instagram.login, 'unified');
+    assert.equal(loadConfig(testEnv({ INSTAGRAM_LOGIN: ' Instagram ' })).instagram.login, 'instagram');
+  });
+
   it('keeps an old TIMEZONE only to upgrade existing campaigns, and says it’s no longer used', () => {
     const config = loadConfig(testEnv({ TIMEZONE: 'Europe/Berlin' }));
     assert.equal(config.legacyTimezone, 'Europe/Berlin');

@@ -429,6 +429,7 @@ describe('config at the edges', () => {
       [{ ENTRY_SECRET: 'x'.repeat(31) }, /ENTRY_SECRET must be at least 32/],
       [{ ADMIN_PASSWORD: 'x'.repeat(11) }, /ADMIN_PASSWORD must be at least 12/],
       [{ INSTAGRAM_API_VERSION: '23' }, /INSTAGRAM_API_VERSION must look like/],
+      [{ INSTAGRAM_LOGIN: 'facebook' }, /INSTAGRAM_LOGIN must be unified or instagram/],
       [{ TRUST_PROXY: 'maybe' }, /TRUST_PROXY must be true or false/],
       [{ PORT: '0' }, /PORT must be a whole number/],
       [{ PORT: '8080.5' }, /PORT must be a whole number/],
