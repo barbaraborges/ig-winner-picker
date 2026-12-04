@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { fromLocalInput, isTimezone, serverTimezone, slugify, timezoneLabel, timezoneOptions, toLocalInput, uniqueCampaignId } from '../src/campaigns.ts';
+import { fromLocalInput, isPlaceTimezone, isTimezone, serverTimezone, slugify, timezoneLabel, timezoneOptions, toLocalInput, uniqueCampaignId } from '../src/campaigns.ts';
 import { isDark } from '../src/pages.ts';
 import { PRESETS } from '../src/presets.ts';
 import { Store } from '../src/store.ts';
@@ -17,12 +17,12 @@ import { adminPost, AFTER, DURING, fakeInstagram, signedHeaders, signIn, startAp
 
 const POST_URL = 'https://www.instagram.com/p/ABC123/';
 
-/** A filled-in campaign form, times in UTC unless it says otherwise. */
+/** A filled-in campaign form. London keeps UTC's clock in winter, when these dates fall. */
 function campaignForm(overrides: Record<string, string | undefined> = {}): Record<string, string> {
   const fields: Record<string, string | undefined> = {
     name: 'Spring Sale',
     look: 'peony',
-    timezone: 'UTC',
+    timezone: 'Europe/London',
     entriesOpenAt: '2027-01-01T10:00',
     entriesCloseAt: '2027-01-10T20:00',
     deleteDataAt: '2027-01-24T20:00',
@@ -109,7 +109,7 @@ describe('the campaign form', () => {
       assert.match(page, /7 things need fixing/);
       for (const [field, message] of [
         ['name', 'Give the campaign a name'],
-        ['timezone', 'Pick a timezone from the list'],
+        ['timezone', 'Pick a place from the list'],
         ['entriesCloseAt', 'Entries must close after they open'],
         ['deleteDataAt', 'Enter a date and time like'],
         ['minMentions', 'whole number from 0 to 5'],
@@ -211,7 +211,9 @@ describe('editing a campaign', () => {
       const form = await (await fetch(`${app.base}/admin/campaigns/spring/edit`, { headers: { cookie } })).text();
       assert.match(form, /value="Spring Giveaway"/);
       assert.match(form, /value="2027-01-10T20:00"/, 'dates shown in the campaign’s timezone (UTC here)');
-      assert.match(form, /<option value="UTC" selected>UTC<\/option>/);
+      // Saved before places were required: the organiser has to pick one to save.
+      assert.match(form, /<select[^>]*name="timezone"[^>]*>\s*<option value=""(?: selected)?>Choose a place…<\/option>/);
+      assert.doesNotMatch(form, /<option value="[^"]+" selected>/);
 
       const res = await adminPost(app.base, cookie, '/admin/campaigns/spring/edit', campaignForm({ name: 'Spring Giveaway, extended', entriesCloseAt: '2027-01-12T20:00' }));
       assert.equal(res.status, 303);
@@ -469,11 +471,13 @@ describe('dates in the campaign’s timezone', () => {
     assert.ok(!isTimezone('../etc'));
   });
 
-  it('offers one place for each clock, west to east, with UTC first', () => {
+  it('offers one place for each clock, west to east, and never plain UTC', () => {
     const options = timezoneOptions();
-    assert.deepEqual(options[0], { id: 'UTC', label: 'UTC' });
+    assert.equal(options[0]?.label, '(UTC−11:00) Pago Pago');
     assert.ok(options.length < 80, `${options.length} timezones`);
     const ids = options.map((o) => o.id);
+    assert.ok(ids.every(isPlaceTimezone), 'only places');
+    assert.ok(ids.includes('Atlantic/Reykjavik'), 'a place for UTC’s clock all year');
     // Paris stands for Berlin, Madrid and Rome; London for Lisbon and Dublin.
     assert.ok(ids.includes('Europe/Paris') && !ids.includes('Europe/Berlin') && !ids.includes('Europe/Madrid'));
     assert.ok(ids.includes('Europe/London') && !ids.includes('Europe/Lisbon'));
@@ -484,6 +488,37 @@ describe('dates in the campaign’s timezone', () => {
     assert.equal(label('America/Sao_Paulo'), '(UTC−03:00) São Paulo');
     assert.equal(label('Africa/Casablanca'), '(UTC+01:00) Casablanca');
     assert.equal(timezoneLabel('Europe/Lisbon'), '(UTC+00:00) Lisbon');
+  });
+
+  it('accepts only a place’s timezone, which follows summer time', async () => {
+    for (const tz of ['UTC', 'GMT', 'Etc/GMT+3', 'EST', 'Mars/Olympus', '']) assert.ok(!isPlaceTimezone(tz), tz);
+    for (const tz of ['Europe/London', 'America/Argentina/Buenos_Aires', 'Europe/Kiev']) assert.ok(isPlaceTimezone(tz), tz);
+    const app = await startApp({ campaign: null });
+    try {
+      const cookie = await signIn(app.base);
+      const res = await adminPost(app.base, cookie, '/admin/campaigns/new', campaignForm({ timezone: 'UTC' }));
+      assert.equal(res.status, 400);
+      assert.match(await res.text(), /Pick a place from the list, so the dates follow its clock, summer time included/);
+      assert.equal(app.store.listCampaigns().length, 0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('asks for a place when there’s none to suggest', async () => {
+    const serverTz = process.env.TZ;
+    process.env.TZ = 'UTC'; // like most servers
+    const app = await startApp({ campaign: { timezone: 'UTC' } });
+    try {
+      const cookie = await signIn(app.base);
+      const form = await (await fetch(`${app.base}/admin/campaigns/new`, { headers: { cookie } })).text();
+      assert.match(form, /<select[^>]*name="timezone"[^>]*required>\s*<option value=""(?: selected)?>Choose a place…<\/option>/);
+      assert.doesNotMatch(form, /<option value="[^"]+" selected>/);
+    } finally {
+      if (serverTz === undefined) delete process.env.TZ;
+      else process.env.TZ = serverTz;
+      await app.close();
+    }
   });
 
   it('keeps a timezone the list leaves out selected in the form', async () => {

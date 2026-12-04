@@ -114,8 +114,8 @@ export function validateCampaignForm(
   else if (v.name.length > MAX_NAME_LENGTH) errors.name = `Keep the name to ${MAX_NAME_LENGTH} characters or fewer.`;
   else if (!slugify(v.name)) errors.name = 'Use at least one letter or number in the name.';
 
-  const timezoneOk = isTimezone(v.timezone);
-  if (!timezoneOk) errors.timezone = 'Pick a timezone from the list.';
+  const timezoneOk = isPlaceTimezone(v.timezone);
+  if (!timezoneOk) errors.timezone = 'Pick a place from the list, so the dates follow its clock, summer time included.';
   // With no usable timezone the dates are still checked, read as UTC, so every problem shows at once.
   const tz = timezoneOk ? v.timezone : 'UTC';
 
@@ -222,6 +222,14 @@ export function isTimezone(value: string): boolean {
   }
 }
 
+/**
+ * True for a place's timezone, like Europe/London. Not UTC, Etc/GMT+3 or EST:
+ * they have no summer time, so a campaign's dates would drift from local clocks.
+ */
+export function isPlaceTimezone(value: string): boolean {
+  return isTimezone(value) && value.includes('/') && !value.startsWith('Etc/');
+}
+
 /** The server's own timezone: the starting point before any campaign has picked one. */
 export function serverTimezone(): string {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -241,8 +249,7 @@ export interface TimezoneOption {
  * and Rome), so only the first place of each such group is used.
  */
 const PLACES: [id: string, name?: string][] = [
-  ['UTC'],
-  ['Europe/London'], ['Europe/Paris'], ['Europe/Athens'], ['Europe/Istanbul'], ['Africa/Lagos'],
+  ['Europe/London'], ['Atlantic/Reykjavik'], ['Europe/Paris'], ['Europe/Athens'], ['Europe/Istanbul'], ['Africa/Lagos'],
   ['Africa/Johannesburg'], ['Africa/Cairo'], ['Africa/Casablanca'], ['Asia/Jerusalem'], ['Asia/Beirut'],
   ['Asia/Tehran'], ['Asia/Dubai'], ['Asia/Kabul'], ['Asia/Karachi'], ['Asia/Kolkata'], ['Asia/Kathmandu'],
   ['Asia/Dhaka'], ['Asia/Yangon'], ['Asia/Bangkok'], ['Asia/Singapore'], ['Asia/Tokyo'],
@@ -286,14 +293,14 @@ const placeName = (timezone: string) => timezone.split('/').pop()!.replaceAll('_
 
 /** A timezone as the form shows it, like "(UTC+01:00) Paris". Its standard offset, without summer time. */
 export function timezoneLabel(timezone: string, name = placeName(timezone), now = new Date()): string {
-  return timezone === 'UTC' ? 'UTC' : `(${utcLabel(clockOf(timezone, now).standard)}) ${name}`;
+  return `(${utcLabel(clockOf(timezone, now).standard)}) ${name}`;
 }
 
 let timezoneList: TimezoneOption[] | undefined;
 /**
  * The timezones the form offers: one place for each distinct clock, west to
- * east, with UTC first. Any valid timezone name is still accepted, so campaigns
- * saved with another place keep it.
+ * east. Any place's timezone is still accepted, so campaigns saved with
+ * another place keep it.
  */
 export function timezoneOptions(): TimezoneOption[] {
   if (timezoneList) return timezoneList;
@@ -307,15 +314,15 @@ export function timezoneOptions(): TimezoneOption[] {
   const picked = new Map<string, TimezoneOption & { standard: number }>();
   for (const [id, name] of PLACES) {
     const { key, standard } = clockOf(id, now);
-    if (!picked.has(key)) picked.set(key, { id, label: id === 'UTC' ? 'UTC' : `(${utcLabel(standard)}) ${name ?? placeName(id)}`, standard });
+    if (!picked.has(key)) picked.set(key, { id, label: `(${utcLabel(standard)}) ${name ?? placeName(id)}`, standard });
   }
   // Clocks the list above doesn't cover, except research stations in Antarctica.
   for (const [key, { standard, zones }] of groups) {
     const id = zones.filter((z) => !/^(Antarctica|Arctic)\//.test(z)).sort()[0];
     if (id && !picked.has(key)) picked.set(key, { id, label: `(${utcLabel(standard)}) ${placeName(id)}`, standard });
   }
-  const utc = [...picked.values()].find((o) => o.id === 'UTC')!;
-  timezoneList = [utc, ...[...picked.values()].filter((o) => o !== utc).sort((a, b) => a.standard - b.standard || a.label.localeCompare(b.label))]
+  timezoneList = [...picked.values()]
+    .sort((a, b) => a.standard - b.standard || a.label.localeCompare(b.label))
     .map(({ id, label }) => ({ id, label }));
   return timezoneList;
 }

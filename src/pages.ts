@@ -1,5 +1,5 @@
 import type { Campaign, CampaignErrors, CampaignField, CampaignFormValues } from './campaigns.ts';
-import { isTimezone, themeFor, timezoneLabel, timezoneOptions, type TimezoneOption } from './campaigns.ts';
+import { isPlaceTimezone, themeFor, timezoneLabel, timezoneOptions, type TimezoneOption } from './campaigns.ts';
 import type { Config, Theme } from './config.ts';
 import type { EntryWindow, TokenStatus } from './giveaway.ts';
 import { html, jsonForScript, SafeHtml } from './html.ts';
@@ -221,10 +221,17 @@ const FIELD_ORDER: CampaignField[] = [
 /** The element a field's label and error point to. For the colours, the first option. */
 const fieldId = (field: CampaignField) => (field === 'look' ? 'look-lilac' : `field-${field}`);
 
-/** The form's timezones, plus the current value if the list leaves it out (e.g. Europe/Lisbon, which keeps London's clock). */
+/**
+ * The form's timezones, plus the current value if it's a place the list leaves
+ * out (e.g. Europe/Lisbon, which keeps London's clock). With no place yet, or
+ * an older campaign on UTC, the list starts with an empty choice, so the
+ * required select makes the organiser pick one.
+ */
 function timezoneChoices(current: string): TimezoneOption[] {
   const all = timezoneOptions();
-  return current && !all.some((o) => o.id === current) && isTimezone(current) ? [{ id: current, label: timezoneLabel(current) }, ...all] : all;
+  if (all.some((o) => o.id === current)) return all;
+  if (isPlaceTimezone(current)) return [{ id: current, label: timezoneLabel(current) }, ...all];
+  return [{ id: '', label: 'Choose a place…' }, ...all];
 }
 
 export function campaignFormPage(s: CampaignFormState): string {
@@ -306,7 +313,7 @@ export function campaignFormPage(s: CampaignFormState): string {
       <select ${attrs('timezone', true)} required>
       ${timezoneChoices(v.timezone).map((tz) => html`<option value="${tz.id}"${tz.id === v.timezone ? ' selected' : ''}>${tz.label}</option>`)}
       </select>
-      ${hintHtml('timezone', 'The dates below are in this timezone, and this campaign’s pages show them in it.')}
+      ${hintHtml('timezone', 'The dates below follow this place’s clock, summer time included, and this campaign’s pages show them in it.')}
       ${errorHtml('timezone')}
     </div>
     <div class="field-row">
