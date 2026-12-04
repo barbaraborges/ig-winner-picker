@@ -178,7 +178,7 @@ For developers: the technical details (HMAC-SHA256 signatures, AES-256-GCM encry
 | Giveaway password, encrypted (only in campaigns that use them) | So you can confirm the winner | Same |
 | Draws (winner handle, counts, partly hidden handles) | To show the result and pass over earlier winners | Same |
 | Random one-time codes from recent entry requests (nothing personal) | To refuse a copied request sent twice | After 10 minutes |
-| A refreshed Instagram access token, encrypted | To keep reading comments | Kept until you replace it |
+| A refreshed Instagram access token, encrypted (older Meta apps only) | To keep reading comments | Kept until you replace it |
 
 No emails, no names, and nothing that links a handle to an account on your website. Comments are read from Instagram at draw time and aren't stored, only the counts.
 
@@ -203,7 +203,8 @@ After changing `.env`, restart the tool: Ctrl+C and `npm run dev` on your comput
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `INSTAGRAM_USER_ID` | `me` | The account the token belongs to. `me` always works. |
+| `INSTAGRAM_LOGIN` | `unified` | Which setup your Meta app uses: `unified` (apps made since late 2026) or `instagram` (older apps with "API setup with Instagram login"). |
+| `INSTAGRAM_USER_ID` | `me` | Which Instagram account to read. `me` means the token's only account. Set it to the account's ID or username only if your token reaches several. |
 | `INSTAGRAM_API_VERSION` | Instagram's default | Which version of Instagram's API to use, e.g. `v27.0`. Fixing it avoids surprises when Instagram changes its default. |
 
 **Look and server** (you can leave these as they are)
@@ -249,7 +250,7 @@ What you can change:
 
 ## 📖 Words used in these docs
 
-- **Access token:** a long code from Instagram that lets the tool read your account's comments. It expires after 60 days unless refreshed.
+- **Access token:** a long code from Instagram that lets the tool read your account's comments. With unified login it can be set to never expire. Older Meta apps get tokens that last 60 days unless refreshed.
 - **Admin:** the tool's private pages at `/admin`, where you set up campaigns and draw. Only you can sign in.
 - **API:** a way for one program to talk to another. The *Instagram API* is how the tool reads comments. The tool's *entry API* is how your website sends it entries.
 - **Campaign:** one giveaway, with its own dates, rules, entries and winner.
