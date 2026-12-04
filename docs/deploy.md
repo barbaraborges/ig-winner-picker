@@ -42,13 +42,25 @@ Run these commands on the server.
    cp docker-compose.example.yml docker-compose.yml
    ```
 
+   `docker-compose.yml` is your own copy of the Docker settings. Docker looks for it in this folder, so run the `docker compose` commands below from here.
+
 2. **Add your settings.** Create the `.env` file on the server and paste in the contents of the `.env` from your computer:
 
    ```bash
    nano .env
    ```
 
-   Paste, then save with Ctrl+O, Enter, and exit with Ctrl+X. If you're starting fresh instead, run `cp .env.example .env` and fill it in as in the README.
+   Paste, then save with Ctrl+O, Enter, and exit with Ctrl+X. You can paste it as it is: settings in `.env` like `DATA_DIR` and `PORT` are for running on a computer, and `docker-compose.yml` sets the right ones for the container.
+
+   **Starting fresh instead?** Run `cp .env.example .env` and fill it in as in the README. For the three secrets, you don't need Node.js or npm on the server: this runs the secrets script in a throwaway Docker container and prints them.
+
+   ```bash
+   docker run --rm -v "$PWD/scripts:/s:ro" node:24-alpine node /s/generate-secrets.ts
+   ```
+
+   Paste the three lines it prints over the empty ones in `.env`. Your website's server needs the same `ENTRY_SECRET` (step 4).
+
+   Don't install Node.js on the server for this. Ubuntu's own version is too old for the tool, and Docker brings the right one.
 
 3. **Optional: add a theme file.** You don't need one for colours, because each campaign picks its colour set in the admin. A theme file is only for what every campaign shares: your own fonts, a logo, the stage text (for example in another language), and a colour set of your own (see [Theme in the README](../README.md#-theme)). Most people skip this.
    - **To add one:**
@@ -127,15 +139,41 @@ server {
 }
 ```
 
-**2. Reload nginx and request the certificate (once).**
+**2. Get the certificate.**
+
+Check whether Certbot is installed:
 
 ```bash
-sudo nginx -s reload
+certbot --version
+```
+
+If it says "command not found", install it. On Ubuntu or Debian:
+
+```bash
+sudo apt install -y certbot
+```
+
+On other systems, follow [Certbot's instructions](https://certbot.eff.org/instructions) (pick "Nginx" and your system).
+
+Create the folder Certbot uses for its check file, then check nginx's settings and reload it:
+
+```bash
+sudo mkdir -p /var/www/certbot
 ```
 
 ```bash
-sudo certbot certonly --webroot -w /var/www/certbot -d giveaway.example.com
+sudo nginx -t && sudo nginx -s reload
 ```
+
+Request the certificate, with your own address:
+
+```bash
+sudo certbot certonly --webroot -w /var/www/certbot -d giveaway.example.com --deploy-hook "nginx -s reload"
+```
+
+The first time, Certbot asks for your email address (for expiry warnings) and to accept Let's Encrypt's terms. It should end with "Successfully received certificate".
+
+Certificates last 90 days. The `apt` package renews them by itself: twice a day, it renews any certificate close to expiry. `--deploy-hook` makes nginx load each renewed one. To test renewal without changing anything: `sudo certbot renew --dry-run`.
 
 **3. Add the HTTPS block below the first one, and reload nginx again.**
 
@@ -160,7 +198,112 @@ server {
 }
 ```
 
-If nginx itself runs in Docker on the same network as the tool, use `proxy_pass http://giveaway:8080;` instead, and remove the `ports:` section from `docker-compose.yml`.
+#### 🐳 If nginx runs in Docker too
+
+Some servers run nginx in a Docker container, for example next to a website that also runs in Docker. Then nginx can't reach `127.0.0.1:8080` on the server, because inside its container that address is the container itself. Put the tool on nginx's Docker network instead.
+
+**1. Find nginx's network.** List the running containers, note the name of the nginx one, then ask Docker which network it's on:
+
+```bash
+docker ps --format '{{.Names}}'
+```
+
+```bash
+docker inspect <nginx container name> --format '{{range $name, $net := .NetworkSettings.Networks}}{{$name}} {{end}}'
+```
+
+This prints a network name such as `mysite_default`.
+
+**2. Join that network.** In `docker-compose.yml`, delete the `ports:` section (its two lines and the comment above them), and add `networks:` to the service and at the end of the file, with the network name from step 1:
+
+```yaml
+services:
+  giveaway:
+    # … everything else as it is, without the ports: section …
+    networks:
+      - web
+
+networks:
+  web:
+    external: true
+    name: mysite_default   # the network name from step 1
+
+volumes:
+  giveaway-data:
+```
+
+`web` is just a label used inside this file. `external: true` tells Docker the network already exists and belongs to your other setup. Without `ports:`, nothing outside Docker's network can reach the tool directly, so only nginx can.
+
+Then apply the change and check that nginx can reach the tool. The second command should print `ok`:
+
+```bash
+docker compose up -d
+```
+
+```bash
+docker exec <nginx container name> wget -qO- http://giveaway:8080/healthz
+```
+
+**3. Add the port-80 block.** Add the first block from Option B's step 1 to nginx's settings, with your address. nginx runs in a container, so check its settings and reload it with `docker exec`:
+
+```bash
+docker exec <nginx container name> nginx -t && docker exec <nginx container name> nginx -s reload
+```
+
+**4. Get the certificate.** Paths like `/var/www/certbot` and `/etc/letsencrypt` are inside the nginx container, so Certbot has to write to the same storage nginx reads from.
+
+Run Certbot in a throwaway container, so there's nothing to install. First find where nginx keeps those two folders:
+
+```bash
+docker inspect <nginx container name> --format '{{range .Mounts}}{{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}} -> {{.Destination}}{{"\n"}}{{end}}'
+```
+
+Look for the lines ending in `-> /var/www/certbot` and `-> /etc/letsencrypt`. The part before the arrow is a storage name (like `mysite_certbot-www`) or a folder on the server (like `/srv/certbot/www`). Use them in place of `<certbot-www>` and `<certbot-conf>`:
+
+```bash
+docker run --rm -v <certbot-www>:/var/www/certbot -v <certbot-conf>:/etc/letsencrypt certbot/certbot certonly --webroot -w /var/www/certbot -d giveaway.example.com
+```
+
+The first time, it asks for your email address and to accept Let's Encrypt's terms. It should end with "Successfully received certificate".
+
+**If neither line is there,** nginx can't see certificates made outside its container. Add both folders to the nginx service in your website's `docker-compose.yml`, for example `- certbot-www:/var/www/certbot` and `- certbot-conf:/etc/letsencrypt` under its `volumes:` (and `certbot-www:` and `certbot-conf:` under the file's top-level `volumes:`). Then recreate nginx with `docker compose up -d nginx` from that folder, which interrupts your website for a few seconds, and run the `docker inspect` command again.
+
+**Renewal:** certificates last 90 days, and this throwaway container doesn't renew them. Add a daily job: run `crontab -e` and add this line, with the same names as above:
+
+```
+0 3 * * * docker run --rm -v <certbot-www>:/var/www/certbot -v <certbot-conf>:/etc/letsencrypt certbot/certbot renew --quiet && docker exec <nginx container name> nginx -s reload
+```
+
+Every night at 3:00 it renews the certificates that expire within 30 days, then reloads nginx.
+
+**If your setup already has a Certbot container** that renews certificates (check `docker ps` for one), skip the daily job: that container renews every certificate in the same storage, this one included. You still need to reload nginx after renewals, which your setup probably already does.
+
+**5. Add the HTTPS block.** Use this one, not the one in Option B's step 3: inside the nginx container, `127.0.0.1` is nginx itself, so the tool is reached by its name, `giveaway`. Then check and reload nginx as in step 3.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name giveaway.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/giveaway.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/giveaway.example.com/privkey.pem;
+
+    # Optional: hide the entry address from the internet when your website
+    # reaches the tool over Docker's network (see step 4).
+    # location /api/ { return 404; }
+
+    location / {
+        resolver 127.0.0.11 valid=30s;
+        set $giveaway http://giveaway:8080;
+        proxy_pass $giveaway;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+`127.0.0.11` is Docker's built-in name lookup. Looking the tool up this way, instead of writing `proxy_pass http://giveaway:8080;` directly, keeps nginx (and your website) running even when the tool is stopped, and follows the tool when it's recreated with a new internal address: visitors to the giveaway address get an error page until it's back.
 
 ### ✅ Check it works
 
@@ -220,6 +363,8 @@ git pull
 docker compose up -d --build
 ```
 
+`git pull` updates `docker-compose.example.yml` but not your own `docker-compose.yml`. If the update notes mention a change to it, or the tool doesn't start, compare the two files and copy over what's new.
+
 Campaigns and entries are kept. If a new version stores data differently, the tool upgrades its data file by itself when it starts. Afterwards, check `docker compose logs giveaway` for notes, for example a setting in `.env` that's no longer used.
 
 ## 💾 Backups
@@ -229,5 +374,20 @@ All data lives in one file inside Docker's `giveaway-data` storage. You usually 
 ## 🩺 If something doesn't work
 
 - **The address doesn't open at all:** the DNS record may not have spread yet (wait and try again), or the reverse proxy isn't running. Check Caddy with `sudo systemctl status caddy`.
-- **"502 Bad Gateway" or similar:** the proxy works, but the tool isn't running. Check `docker compose ps` and `docker compose logs giveaway`.
+- **"502 Bad Gateway" or similar:** the web server works, but can't reach the tool. Check that the tool is running with `docker compose ps` and `docker compose logs giveaway`. If nginx runs in Docker, also check its `proxy_pass`: inside the nginx container, `127.0.0.1` is nginx itself, so the HTTPS block needs the `location /` block from [If nginx runs in Docker too](#-if-nginx-runs-in-docker-too), step 5. nginx's log names the cause: `docker logs --tail 20 <nginx container name>`.
 - **The tool won't start:** its log lists every problem with your settings. Fix them in `.env` and run `docker compose up -d`.
+- **"no configuration file provided: not found":** `docker-compose.yml` is missing, or you're in another folder. Go to the `ig-winner-picker` folder and copy the example: `cp docker-compose.example.yml docker-compose.yml`.
+- **"permission denied, mkdir '/app/data'" in the log, over and over:** your `docker-compose.yml` comes from an older version. Add these lines under `environment:`, next to `TRUST_PROXY`, then run `docker compose up -d`:
+
+  ```yaml
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      DATA_DIR: /data
+      BRAND_DIR: /brand
+  ```
+
+- **"npm: command not found", or "This tool needs Node.js 24":** on a server you don't need Node.js or npm. Docker runs the tool, and [step 2](#-step-2-start-the-tool) shows how to create the secrets with Docker. If you installed Node.js with `apt` by mistake, remove it with `apt remove --purge npm nodejs`, then `apt autoremove --purge`.
+- **"certbot: command not found":** install it with `sudo apt install -y certbot`. If nginx runs in Docker, use the throwaway Certbot container instead: [If nginx runs in Docker too](#-if-nginx-runs-in-docker-too), step 4.
+- **"no such service: certbot":** your website's Docker setup names its Certbot service differently, or keeps it in another compose file. Use the `docker run … certbot/certbot` command from [If nginx runs in Docker too](#-if-nginx-runs-in-docker-too), step 4: it works with any setup.
+- **Certbot fails with "unauthorized", "404" or "Timeout during connect":** Let's Encrypt couldn't fetch the check file. Make sure the DNS record points at this server (`dig +short giveaway.example.com`), that you reloaded nginx after adding the port-80 block, and, with Cloudflare, that the record is set to "DNS only".
+- **nginx in Docker says "host not found in upstream giveaway":** the tool isn't on nginx's network, or nginx uses `proxy_pass http://giveaway:8080;` directly. See [If nginx runs in Docker too](#-if-nginx-runs-in-docker-too).
