@@ -1,4 +1,4 @@
-import { serverTimezone, uniqueCampaignId, type Campaign, type CampaignSettings } from './campaigns.ts';
+import { isPlaceTimezone, serverTimezone, uniqueCampaignId, type Campaign, type CampaignSettings } from './campaigns.ts';
 import type { Config, InstagramLogin } from './config.ts';
 import { decrypt, encrypt, randomToken } from './crypto.ts';
 import { drawWinner, qualifyCommenters } from './draw.ts';
@@ -56,10 +56,22 @@ export class Giveaway {
     return updated;
   }
 
-  /** The timezone a new campaign starts with: the one picked for the newest campaign, else the server's. */
+  /** The timezone for dates outside a campaign: the newest campaign's, else the server's. */
   defaultTimezone(): string {
-    const newest = this.store.listCampaigns().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
-    return newest?.timezone ?? serverTimezone();
+    return this.newestCampaign()?.timezone ?? serverTimezone();
+  }
+
+  /**
+   * The place a new campaign starts with: the newest campaign's, else the
+   * server's. Empty when neither is a place (servers usually run on UTC), so
+   * the organiser picks one.
+   */
+  suggestedTimezone(): string {
+    return [this.newestCampaign()?.timezone, serverTimezone()].find((tz) => tz && isPlaceTimezone(tz)) ?? '';
+  }
+
+  private newestCampaign(): Campaign | undefined {
+    return this.store.listCampaigns().sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
   }
 
   /** A token refreshed from the admin page wins over the one in the environment. */

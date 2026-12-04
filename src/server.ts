@@ -210,7 +210,9 @@ export function createApp({ giveaway, now = () => new Date() }: AppOptions): Ser
       if (path === '/admin/campaigns/new') {
         const firstRun = giveaway.store.listCampaigns().length === 0;
         if (method === 'GET') {
-          const values = formValuesFromCampaign(defaultCampaignSettings(now(), defaultLook(), giveaway.defaultTimezone()));
+          // With no place to suggest, the times are shown on UTC's clock until a place is picked.
+          const timezone = giveaway.suggestedTimezone();
+          const values = { ...formValuesFromCampaign(defaultCampaignSettings(now(), defaultLook(), timezone || 'UTC')), timezone };
           return sendHtml(res, 200, campaignFormPage({ config, firstRun, entryCount: 0, values, errors: {} }));
         }
         if (method === 'POST') {
