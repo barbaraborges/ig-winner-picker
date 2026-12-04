@@ -8,6 +8,11 @@ services:
     environment:
       # A web server like nginx or Caddy sits in front and handles HTTPS (see docs/deploy.md).
       TRUST_PROXY: "true"
+      # Fixed for the container, so values in .env (made for running on a computer) can't break it.
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      DATA_DIR: /data
+      BRAND_DIR: /brand
     ports:
       # Only reachable from this machine: nginx or Caddy in front makes it public over HTTPS.
       - "127.0.0.1:8080:8080"
