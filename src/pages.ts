@@ -1,7 +1,7 @@
 import type { Campaign, CampaignErrors, CampaignField, CampaignFormValues } from './campaigns.ts';
 import { isTimezone, themeFor, timezoneOptions } from './campaigns.ts';
 import type { Config, Theme } from './config.ts';
-import type { EntryWindow } from './giveaway.ts';
+import type { EntryWindow, TokenStatus } from './giveaway.ts';
 import { html, jsonForScript, SafeHtml } from './html.ts';
 import { PRESETS, type CampaignLook } from './presets.ts';
 import type { DrawRecord, DrawStats } from './store.ts';
@@ -118,7 +118,6 @@ const WINDOW_LABEL: Record<EntryWindow, string> = {
   closed: 'Closed',
 };
 
-type TokenStatus = { source: 'refreshed' | 'environment' | 'missing'; expiresAt: Date | null };
 type Notice = { kind: 'ok' | 'error'; text: string };
 
 const noticeHtml = (notice?: Notice) =>
@@ -172,6 +171,7 @@ export function campaignsPage(s: CampaignsState): string {
 
 function instagramTicket(token: TokenStatus, now: Date, date: (d: Date) => string): SafeHtml {
   const daysLeft = token.expiresAt ? Math.floor((token.expiresAt.getTime() - now.getTime()) / 86_400_000) : null;
+  const refreshable = token.login === 'instagram';
   return ticket({
     id: 'instagram',
     title: 'Instagram',
@@ -180,12 +180,15 @@ function instagramTicket(token: TokenStatus, now: Date, date: (d: Date) => strin
     stubValue: token.expiresAt ? shortDate(token.expiresAt, 'UTC') : token.source === 'missing' ? 'None' : 'Set',
     body: token.source === 'missing'
       ? html`<p class="error">No access token. Set <code>INSTAGRAM_ACCESS_TOKEN</code> to fetch comments.</p>`
-      : html`<p>One access token for every campaign, from ${token.source === 'refreshed' ? 'the last refresh here' : 'the environment'}${
-          token.expiresAt ? html`, valid until <strong>${date(token.expiresAt)}</strong>` : ''
-        }.</p>
-        ${daysLeft !== null && daysLeft < 10 ? html`<p class="error">The token expires in ${daysLeft} days. Refresh it now.</p>` : ''}
-        ${token.source === 'environment' ? html`<p class="muted">Instagram tokens last 60 days. Refreshing gives another 60 (the token must be at least a day old).</p>` : ''}
-        <form method="post" action="/admin/refresh-token"><button type="submit" class="secondary">Refresh token</button></form>`,
+      : !refreshable
+        ? html`<p>One access token for every campaign, from Meta's unified login.</p>
+          <p class="muted">If you set it to expire in Meta's configuration, generate a new one there before it ends.</p>`
+        : html`<p>One access token for every campaign, from ${token.source === 'refreshed' ? 'the last refresh here' : 'the environment'}${
+            token.expiresAt ? html`, valid until <strong>${date(token.expiresAt)}</strong>` : ''
+          }.</p>
+          ${daysLeft !== null && daysLeft < 10 ? html`<p class="error">The token expires in ${daysLeft} days. Refresh it now.</p>` : ''}
+          ${token.source === 'environment' ? html`<p class="muted">Instagram tokens last 60 days. Refreshing gives another 60 (the token must be at least a day old).</p>` : ''}
+          <form method="post" action="/admin/refresh-token"><button type="submit" class="secondary">Refresh token</button></form>`,
   });
 }
 
