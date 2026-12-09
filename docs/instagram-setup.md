@@ -20,7 +20,11 @@ Meta's guide: [Instagram API with Unified Login](https://developers.facebook.com
 2. When asked what the app is for (the "use case"), choose the **Instagram** one. Meta is phasing out the older **Other** choice, so skip it.
 3. Meta may tick **Create & manage ads** too, and not let you remove it. Leave it: the tool's token won't get any ads permissions (step 2).
 4. When asked for a **business portfolio**, pick yours or let Meta create one.
-5. Open the app. Under **Use cases**, click **Customize** next to the Instagram one, then open **API setup with unified login**.
+5. Open **App settings → Basic** and fill in the three details Meta lists as missing:
+   - **Privacy policy URL:** your tool's privacy page, like `https://giveaway.example.com/privacy`. It's there once you set `PRIVACY_OPERATOR` and `PRIVACY_CONTACT` in `.env` ([Settings](../README.md#️-settings)). Keep the tool online: Meta checks the link from time to time.
+   - **App icon:** a square picture of 1024 × 1024 pixels, like your logo.
+   - **Category:** whichever is closest, like **Business and pages**.
+6. Open the app's dashboard. Under **Use cases**, click **Customize** next to the Instagram one, then open **API setup with unified login**.
 
 ## 🔑 Step 2: Generate a token
 
@@ -54,6 +58,8 @@ The unified login page has four sections. You need the first two.
 6. **Restart the tool**, so it reads the new setting:
    - **On your computer:** press Ctrl+C in the terminal where it runs, then `npm run dev`.
    - **On a server with Docker:** `docker compose up -d`. (`docker compose restart` doesn't pick up changes to `.env`.)
+
+**You don't need to publish the app.** According to Meta, an unpublished app works for accounts with a role on it, like yours as an Instagram Tester. Publishing is for reading other people's accounts, and Meta asks for business verification first.
 
 **Skip sections 3 and 4.** **Configure webhooks** makes Meta send each new comment to a server as it happens; the tool reads the comments itself, so leave the Webhook subscription off. **Complete App Review** is only for apps used on accounts without a role on your app. As an Instagram Tester, your own account works without it.
 

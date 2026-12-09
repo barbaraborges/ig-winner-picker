@@ -182,6 +182,8 @@ For developers: the technical details (HMAC-SHA256 signatures, AES-256-GCM encry
 
 No emails, no names, and nothing that links a handle to an account on your website. Comments are read from Instagram at draw time and aren't stored, only the counts.
 
+**Telling people who enter:** set `PRIVACY_OPERATOR` and `PRIVACY_CONTACT` ([Settings](#️-settings)), and the tool shows a privacy page at `/privacy`. It says who is responsible, what's collected and why, each giveaway's deletion date, and how to ask for data to be seen or deleted. Use its address as your Meta app's privacy policy URL, and link to it where people enter. It's a starting point, not legal advice: check that it fits your giveaway's rules and your country's law.
+
 ## ⚙️ Settings
 
 The tool's own settings live in `.env` (see [.env.example](.env.example)). Each campaign's dates, rules and colours are set in the admin instead ([Step 3](#️-step-3-set-up-your-campaigns)). If a setting is wrong, the tool refuses to start and lists every problem at once.
@@ -206,6 +208,13 @@ After changing `.env`, restart the tool: Ctrl+C and `npm run dev` on your comput
 | `INSTAGRAM_LOGIN` | `unified` | Which setup your Meta app uses: `unified` (apps made since late 2026) or `instagram` (older apps with "API setup with Instagram login"). |
 | `INSTAGRAM_USER_ID` | `me` | Which Instagram account to read. `me` means the token's only account. Set it to the account's ID or username only if your token reaches several. |
 | `INSTAGRAM_API_VERSION` | Instagram's default | Which version of Instagram's API to use, e.g. `v27.0`. Fixing it avoids surprises when Instagram changes its default. |
+
+**Privacy page** (optional, set both or neither)
+
+| Setting | What it does |
+| --- | --- |
+| `PRIVACY_OPERATOR` | Your name or your business's name: who is responsible for the entrants' data. Shown on `/privacy`. |
+| `PRIVACY_CONTACT` | Where people can reach you about their data: an email address or an `https://` link. |
 
 **Look and server** (you can leave these as they are)
 
