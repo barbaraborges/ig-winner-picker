@@ -1,3 +1,5 @@
+<p align="center"><img src="public/logo.svg" width="180" alt=""></p>
+
 # 🎁 IG Winner Picker
 
 Draw a fair winner from the comments on an Instagram post, check that they signed up through your own website, and reveal them with a full-screen animation you can show on Instagram Live.

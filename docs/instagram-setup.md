@@ -22,7 +22,7 @@ Meta's guide: [Instagram API with Unified Login](https://developers.facebook.com
 4. When asked for a **business portfolio**, pick yours or let Meta create one.
 5. Open **App settings → Basic** and fill in the three details Meta lists as missing:
    - **Privacy policy URL:** your tool's privacy page, like `https://giveaway.example.com/privacy`. It's there once you set `PRIVACY_OPERATOR` and `PRIVACY_CONTACT` in `.env` ([Settings](../README.md#️-settings)). Keep the tool online: Meta checks the link from time to time.
-   - **App icon:** a square picture of 1024 × 1024 pixels, like your logo.
+   - **App icon:** a square picture of 1024 × 1024 pixels. Use your logo, or the tool's own: [app-icon.png](images/app-icon.png).
    - **Category:** whichever is closest, like **Business and pages**.
 6. Open the app's dashboard. Under **Use cases**, click **Customize** next to the Instagram one, then open **API setup with unified login**.
 
