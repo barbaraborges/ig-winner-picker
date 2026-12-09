@@ -28,7 +28,7 @@ Setting up the tool takes some technical work. Running a giveaway with it doesn'
 
 | Who | Does | Needs to know | Guide |
 | --- | --- | --- | --- |
-| **Organiser** | Sets up campaigns, runs the live draw, contacts the winner | How to use a website | [Step 3](#-step-3-set-up-your-campaigns) and [Step 6](#-step-6-run-the-giveaway) |
+| **Organiser** | Sets up campaigns, runs the live draw, contacts the winner | How to use a website | [Step 3](#️-step-3-set-up-your-campaigns) and [Step 6](#-step-6-run-the-giveaway) |
 | **Whoever hosts it** | Puts the tool on a server and connects Instagram | Basic server administration (connecting to a server, running commands) | [Step 1](#-step-1-try-it-on-your-computer), [Step 2](#-step-2-connect-instagram), [Step 4](#-step-4-put-it-online) |
 | **Website developer** | Makes your website's entry form send entries to the tool | Back-end web development | [Step 5](#-step-5-connect-your-website) |
 
@@ -184,7 +184,7 @@ No emails, no names, and nothing that links a handle to an account on your websi
 
 ## ⚙️ Settings
 
-The tool's own settings live in `.env` (see [.env.example](.env.example)). Each campaign's dates, rules and colours are set in the admin instead ([Step 3](#-step-3-set-up-your-campaigns)). If a setting is wrong, the tool refuses to start and lists every problem at once.
+The tool's own settings live in `.env` (see [.env.example](.env.example)). Each campaign's dates, rules and colours are set in the admin instead ([Step 3](#️-step-3-set-up-your-campaigns)). If a setting is wrong, the tool refuses to start and lists every problem at once.
 
 After changing `.env`, restart the tool: Ctrl+C and `npm run dev` on your computer, or `docker compose up -d` on a server.
 
