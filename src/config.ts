@@ -60,8 +60,17 @@ export interface Config {
   theme: Theme;
   /** Whether THEME_FILE was set, so campaigns can use its colours too. */
   hasThemeFile: boolean;
+  /** Who runs the giveaways, for the /privacy page. Null when not set: then there's no page. */
+  privacy: Privacy | null;
   /** Settings that are set but no longer read, to mention at startup. */
   warnings: string[];
+}
+
+export interface Privacy {
+  /** The person or business responsible for the giveaways' data. */
+  operator: string;
+  /** An email address or an https:// link where people can reach them. */
+  contact: string;
 }
 
 export type { InstagramLogin };
@@ -105,6 +114,8 @@ export const DEFAULT_THEME: Theme = {
 const COLOR = /^(#[0-9a-fA-F]{3,8}|(rgb|hsl)a?\([\d\s.,%/]+\)|[a-zA-Z]+)$/;
 const FONT_FAMILY = /^[\w\s,'"-]+$/;
 const BRAND_PATH = /^\/brand\/[\w.-]+$/;
+const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+const MAX_OPERATOR_LENGTH = 120;
 
 type Env = Record<string, string | undefined>;
 
@@ -187,6 +198,8 @@ export function loadConfig(env: Env = process.env): Config {
   const oldTimezone = env.TIMEZONE?.trim();
   const legacyTimezone = oldTimezone && isTimezone(oldTimezone) ? oldTimezone : undefined;
 
+  const privacy = readPrivacy(env, problems);
+
   let theme = DEFAULT_THEME;
   const themeFile = env.THEME_FILE?.trim();
   if (themeFile) {
@@ -216,11 +229,33 @@ export function loadConfig(env: Env = process.env): Config {
     },
     theme,
     hasThemeFile: Boolean(themeFile),
+    privacy,
     warnings,
   };
 
   if (problems.length) throw new ConfigError(problems);
   return config;
+}
+
+/** Both settings or neither: the page must say who is responsible and how to reach them. */
+function readPrivacy(env: Env, problems: string[]): Privacy | null {
+  const operator = env.PRIVACY_OPERATOR?.trim() ?? '';
+  const contact = env.PRIVACY_CONTACT?.trim() ?? '';
+  if (!operator && !contact) return null;
+  if (!operator) problems.push('PRIVACY_OPERATOR is required with PRIVACY_CONTACT: your name or your business’s name');
+  else if (operator.length > MAX_OPERATOR_LENGTH) problems.push(`PRIVACY_OPERATOR must be ${MAX_OPERATOR_LENGTH} characters or fewer`);
+  if (!contact) problems.push('PRIVACY_CONTACT is required with PRIVACY_OPERATOR: an email address or an https:// link');
+  else if (!isContact(contact)) problems.push('PRIVACY_CONTACT must be an email address or an https:// link');
+  return { operator, contact };
+}
+
+function isContact(value: string): boolean {
+  if (EMAIL.test(value)) return true;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function mergeTheme(input: unknown, problems: string[], warnings: string[]): Theme {
