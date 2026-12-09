@@ -296,3 +296,19 @@ describe('unified login', () => {
     }
   });
 });
+
+describe('logo', () => {
+  it('shows the ticket icon in the browser tab', async () => {
+    const app = await startApp();
+    try {
+      const page = await (await fetch(`${app.base}/admin/login`)).text();
+      assert.match(page, /<link rel="icon" href="\/assets\/favicon.svg" type="image\/svg\+xml">/);
+      const icon = await fetch(`${app.base}/assets/favicon.svg`);
+      assert.equal(icon.status, 200);
+      assert.equal(icon.headers.get('content-type'), 'image/svg+xml');
+      assert.match(await icon.text(), /^<svg /);
+    } finally {
+      await app.close();
+    }
+  });
+});
