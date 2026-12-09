@@ -926,6 +926,62 @@ table.draws {
   overflow-wrap: anywhere;
 }
 
+/* ── Privacy page ───────────────────────────────────────────────────────── */
+
+/* A reading page for people who enter: one sheet, a comfortable line length. */
+main.reading {
+  width: min(100% - 2rem, 44rem);
+}
+
+.reading .topbar {
+  width: 100%;
+  margin-inline: 0;
+}
+
+.sheet {
+  padding: 1.5rem 1.25rem 1.75rem;
+  border-radius: var(--radius);
+  background: var(--lift);
+  box-shadow: var(--shadow);
+}
+
+.sheet h2 {
+  margin: 2rem 0 0.6rem;
+  font-size: 1.2rem;
+}
+
+.sheet ul {
+  margin: 0 0 0.85rem;
+  padding-left: 1.25rem;
+  max-width: 68ch;
+}
+
+.sheet li + li {
+  margin-top: 0.6rem;
+}
+
+.sheet li::marker {
+  color: var(--accent);
+}
+
+.sheet .lead {
+  font-size: 1.1rem;
+}
+
+.sheet > :last-child {
+  margin-bottom: 0;
+}
+
+.deletion-dates li > span:first-child {
+  font-weight: 700;
+}
+
+@media (min-width: 36rem) {
+  .sheet {
+    padding: 2rem 2.25rem 2.25rem;
+  }
+}
+
 /* ── Draw page ──────────────────────────────────────────────────────────── */
 
 .winner {

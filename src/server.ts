@@ -21,6 +21,7 @@ import {
   dashboardPage,
   drawPage,
   loginPage,
+  privacyPage,
   stagePage,
   themeCss,
   type CampaignsState,
@@ -162,6 +163,12 @@ export function createApp({ giveaway, now = () => new Date() }: AppOptions): Ser
     if (path.startsWith('/brand/')) return serveFile(res, config.brandDir, path.slice('/brand/'.length));
 
     if (path === '/') return redirect(res, '/admin');
+
+    // Public, for people who enter. Only there once PRIVACY_OPERATOR and PRIVACY_CONTACT are set.
+    if (path === '/privacy' && config.privacy && (method === 'GET' || method === 'HEAD')) {
+      const campaigns = giveaway.store.listCampaigns();
+      return sendHtml(res, 200, privacyPage({ theme: config.theme, privacy: config.privacy, campaigns, now: now() }));
+    }
 
     if (path === '/admin/login') {
       if (method === 'GET') return sendHtml(res, 200, loginPage(config.theme));

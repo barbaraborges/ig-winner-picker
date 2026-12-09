@@ -1,6 +1,6 @@
 import type { Campaign, CampaignErrors, CampaignField, CampaignFormValues } from './campaigns.ts';
 import { isPlaceTimezone, themeFor, timezoneLabel, timezoneOptions, type TimezoneOption } from './campaigns.ts';
-import type { Config, Theme } from './config.ts';
+import type { Config, Privacy, Theme } from './config.ts';
 import type { EntryWindow, TokenStatus } from './giveaway.ts';
 import { html, jsonForScript, SafeHtml } from './html.ts';
 import { PRESETS, type CampaignLook } from './presets.ts';
@@ -608,6 +608,65 @@ export function drawPage(config: Config, campaign: Campaign, draw: DrawRecord, p
   </div>
 </main>`,
     { themeHref: campaignThemeHref(campaign) },
+  );
+}
+
+export interface PrivacyState {
+  theme: Theme;
+  privacy: Privacy;
+  /** Every campaign; the page lists those whose entries have opened, with their deletion dates. */
+  campaigns: Campaign[];
+  now: Date;
+}
+
+function longDate(date: Date, timezone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone: timezone, day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+
+/**
+ * The public privacy notice for people who enter. Meta asks for its address
+ * (the Meta app's privacy policy URL), and it stays up as long as the tool does.
+ */
+export function privacyPage(s: PrivacyState): string {
+  const { operator, contact } = s.privacy;
+  const contactLink = contact.startsWith('https://')
+    ? html`through <a href="${contact}">${contact}</a>`
+    : html`at <a href="mailto:${contact}">${contact}</a>`;
+  const started = s.campaigns
+    .filter((c) => c.entriesOpenAt <= s.now)
+    .sort((a, b) => a.deleteDataAt.getTime() - b.deleteDataAt.getTime());
+  return layout(
+    `Privacy · ${operator}`,
+    html`<main id="main" class="reading">
+  ${topbar(s.theme, 'Privacy', `${operator} · Instagram giveaways`)}
+  <article class="sheet">
+    <p class="lead">What happens to your data when you enter an Instagram giveaway run by ${operator}. The draws are made with ${PRODUCT_NAME}, a tool ${operator} runs on their own server.</p>
+
+    <h2>Who’s responsible</h2>
+    <p>${operator} is responsible for your data in these giveaways. For any question, or to see, correct or delete your data, contact ${operator} ${contactLink}.</p>
+
+    <h2>What’s collected</h2>
+    <ul>
+      <li><strong>When you enter</strong> on ${operator}’s website, it sends the tool your Instagram username. In giveaways that use passwords, it sends the password you chose too, which is stored encrypted. The website’s own privacy policy covers anything else it asks you for.</li>
+      <li><strong>At the draw</strong>, the tool reads the comments on the giveaway’s Instagram post through Instagram’s official API, to see who commented and tagged enough friends. The comments aren’t stored. The tool keeps only counts, the winner’s username, and the partly hidden usernames that roll past during the draw. Instagram handles your comments under its own privacy policy.</li>
+      <li><strong>Nothing else.</strong> The tool sets no cookies for you, shows no ads and doesn’t track you.</li>
+    </ul>
+
+    <h2>Why</h2>
+    <p>Only to run the giveaway you chose to enter, under its rules: to check that the winner signed up and met the rules, to pick the winner at random, and, in giveaways with passwords, to make sure the person ${operator} contacts is really the winner. Your data isn’t sold, shared or used for anything else. If you win, your username may be announced, as the giveaway’s rules say.</p>
+
+    <h2>How long it’s kept</h2>
+    <p>Each giveaway has a deletion date. On that date the tool deletes everything about it: entries, passwords and draws.</p>
+    ${started.length
+      ? html`<ul class="deletion-dates">
+      ${started.map((c) => html`<li><span>${c.name}</span> <span class="muted">deleted on ${longDate(c.deleteDataAt, c.timezone || 'UTC')}</span></li>`)}
+    </ul>`
+      : ''}
+
+    <h2>Your rights</h2>
+    <p>You can ask ${operator} at any time to see the data kept about you, to correct it, or to delete it, which also takes you out of the draw. If you live in the EU or the UK, you can also complain to your data protection authority.</p>
+  </article>
+</main>`,
   );
 }
 
